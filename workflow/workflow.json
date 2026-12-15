@@ -1,0 +1,21 @@
+{
+  "name": "Candidate application workflow (SYNTHETIC practice case)",
+  "version": "1.0",
+  "states": {
+    "open":    {"description": "Application received; waiting for a recruiter to pick it up"},
+    "pending": {"description": "Application is under review by a recruiter"},
+    "closed":  {"description": "Application finished (decision made or withdrawn); can be reopened"}
+  },
+  "initial_state": "open",
+  "candidate_side_roles": ["owner", "agent", "requester"],
+  "recruiter_side_roles": ["recruiter", "viewer"],
+  "transitions": [
+    {"action": "start_review",   "from": "open",    "to": "pending", "allowed_actors": ["recruiter"]},
+    {"action": "request_info",   "from": "pending", "to": "open",    "allowed_actors": ["recruiter"]},
+    {"action": "close_decision", "from": "pending", "to": "closed",  "allowed_actors": ["recruiter"]},
+    {"action": "withdraw",       "from": "open",    "to": "closed",  "allowed_actors": ["owner", "agent"]},
+    {"action": "withdraw",       "from": "pending", "to": "closed",  "allowed_actors": ["owner", "agent"]},
+    {"action": "reopen",         "from": "closed",  "to": "open",    "allowed_actors": ["recruiter"]}
+  ],
+  "read_only_actors": ["requester", "viewer"]
+}

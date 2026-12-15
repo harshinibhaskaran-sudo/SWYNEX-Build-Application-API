@@ -1,0 +1,21 @@
+test_id,test_case,expected,observed,pass_fail,evidence
+T01,"Normal input: POST /applications with only role + reviewer_role (id, status, date auto-set)",201 id=APPLICATION-0025 status=open,201 id=APPLICATION-0025 status=open,PASS,test-log.txt section T01
+T02,Missing or empty input: POST /applications with an empty body,400 empty_body,400 empty_body,PASS,test-log.txt section T02
+T03,Constraint violation: POST /applications with role 'hacker' (not in allowed list),422 validation_error,422 validation_error,PASS,test-log.txt section T03
+T04,List all: GET /applications?limit=100 returns all 24 seeded records,200 count=24 items=24,200 count=24 items=24,PASS,test-log.txt section T04
+T05,List filter: GET /applications?status=open,200 count=9,200 count=9,PASS,test-log.txt section T05
+T06,Invalid filter value: GET /applications?status=archived,400 invalid_filter,400 invalid_filter,PASS,test-log.txt section T06
+T07,"Empty data: API started from a header-only CSV, GET /applications",200 count=0 items=0,200 count=0 items=0,PASS,test-log.txt section T07
+T08,Unknown id: GET /applications/APPLICATION-9999,404 not_found,404 not_found,PASS,test-log.txt section T08
+T09,Status read: GET /applications/APPLICATION-0001/status,200 status=pending actions=close_decision|request_info|withdraw,200 status=pending actions=close_decision|request_info|withdraw,PASS,test-log.txt section T09
+T10,"Valid status change: recruiter close_decision on APPLICATION-0001, then re-read",200 pending->closed; then GET status=closed,200 pending->closed; then GET status=closed,PASS,test-log.txt section T10
+T11,Invalid transition: start_review on closed APPLICATION-0004,409 invalid_from_state,409 invalid_from_state,PASS,test-log.txt section T11
+T12,Permission: viewer tries close_decision on APPLICATION-0002,403 role_not_permitted,403 role_not_permitted,PASS,test-log.txt section T12
+T13,Wrong party: recruiter acts on APPLICATION-0021 (reviewer_role=viewer),403 actor_not_assigned,403 actor_not_assigned,PASS,test-log.txt section T13
+T14,Duplicate id: POST with existing APPLICATION-0001,409 duplicate_id,409 duplicate_id,PASS,test-log.txt section T14
+T15,New application sent with status 'closed' (must start open),422 invalid_initial_status,422 invalid_initial_status,PASS,test-log.txt section T15
+T16,Malformed JSON body on POST /applications,400 invalid_json,400 invalid_json,PASS,test-log.txt section T16
+T17,Create then list: new record appears in list and can be fetched,200 count=25; GET new id -> 200,200 count=25; GET new id -> 200,PASS,test-log.txt section T17
+T18,Empty JSON object {}: required fields missing,"422 validation_error ['role', 'reviewer_role']","422 validation_error ['role', 'reviewer_role']",PASS,test-log.txt section T18
+T19,PATCH status with 'action' missing,400 missing_fields,400 missing_fields,PASS,test-log.txt section T19
+T20,API activity never modifies input/practice-data.csv,input_unchanged=True,input_unchanged=True,PASS,test-log.txt section T20

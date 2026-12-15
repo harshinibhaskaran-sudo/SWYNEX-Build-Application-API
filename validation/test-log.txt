@@ -1,0 +1,147 @@
+[T01] Normal input: POST /applications with only role + reviewer_role (id, status, date auto-set)
+  expected: 201 id=APPLICATION-0025 status=open
+  observed: 201 id=APPLICATION-0025 status=open
+  result  : PASS
+  REQUEST : POST /applications {"role": "owner", "reviewer_role": "recruiter"}
+  RESPONSE: 201 {"application": {"application_id": "APPLICATION-0025", "role": "owner", "status": "open", "submitted_date": "2026-12-14T16:21:19Z", "reviewer_role": "recruiter", "warnings": []}, "defaults_applied": ["application_id", "status", "submitted_date"]}
+
+[T02] Missing or empty input: POST /applications with an empty body
+  expected: 400 empty_body
+  observed: 400 empty_body
+  result  : PASS
+  REQUEST : POST /applications
+  RESPONSE: 400 {"error": {"code": "empty_body", "message": "Request body is empty; send a JSON object."}}
+
+[T03] Constraint violation: POST /applications with role 'hacker' (not in allowed list)
+  expected: 422 validation_error
+  observed: 422 validation_error
+  result  : PASS
+  REQUEST : POST /applications {"role": "hacker", "reviewer_role": "recruiter"}
+  RESPONSE: 422 {"error": {"code": "validation_error", "message": "Record failed validation.", "details": ["role: 'hacker' not in ['owner', 'agent', 'requester']"]}}
+
+[T04] List all: GET /applications?limit=100 returns all 24 seeded records
+  expected: 200 count=24 items=24
+  observed: 200 count=24 items=24
+  result  : PASS
+  REQUEST : GET /applications?limit=100
+  RESPONSE: 200 {"count": 24, "limit": 100, "offset": 0, "items": [{"application_id": "APPLICATION-0001", "role": "owner", "status": "pending", "submitted_date": "Submitted Date 1", "reviewer_role": "recruiter", "warnings": ["submitted_date: 'Submitted Date 1' does not match ^[0-9]{4}-[0-9]{2}-[0-9]{2}([T ][0-9:]+Z
+
+[T05] List filter: GET /applications?status=open
+  expected: 200 count=9
+  observed: 200 count=9
+  result  : PASS
+  REQUEST : GET /applications?status=open
+  RESPONSE: 200 {"count": 9, "limit": 50, "offset": 0, "items": [{"application_id": "APPLICATION-0011", "role": "agent", "status": "open", "submitted_date": "Submitted Date 1", "reviewer_role": "recruiter", "warnings": ["submitted_date: 'Submitted Date 1' does not match ^[0-9]{4}-[0-9]{2}-[0-9]{2}([T ][0-9:]+Z?)?$"
+
+[T06] Invalid filter value: GET /applications?status=archived
+  expected: 400 invalid_filter
+  observed: 400 invalid_filter
+  result  : PASS
+  REQUEST : GET /applications?status=archived
+  RESPONSE: 400 {"error": {"code": "invalid_filter", "message": "status must be one of ['open', 'pending', 'closed']."}}
+
+[T07] Empty data: API started from a header-only CSV, GET /applications
+  expected: 200 count=0 items=0
+  observed: 200 count=0 items=0
+  result  : PASS
+  REQUEST : GET /applications
+  RESPONSE: 200 {"count": 0, "limit": 50, "offset": 0, "items": []}
+
+[T08] Unknown id: GET /applications/APPLICATION-9999
+  expected: 404 not_found
+  observed: 404 not_found
+  result  : PASS
+  REQUEST : GET /applications/APPLICATION-9999
+  RESPONSE: 404 {"error": {"code": "not_found", "message": "APPLICATION-9999 does not exist."}}
+
+[T09] Status read: GET /applications/APPLICATION-0001/status
+  expected: 200 status=pending actions=close_decision|request_info|withdraw
+  observed: 200 status=pending actions=close_decision|request_info|withdraw
+  result  : PASS
+  REQUEST : GET /applications/APPLICATION-0001/status
+  RESPONSE: 200 {"application_id": "APPLICATION-0001", "status": "pending", "allowed_actions": ["close_decision", "request_info", "withdraw"], "next_states": ["closed", "open"], "recruiter_assigned": true}
+
+[T10] Valid status change: recruiter close_decision on APPLICATION-0001, then re-read
+  expected: 200 pending->closed; then GET status=closed
+  observed: 200 pending->closed; then GET status=closed
+  result  : PASS
+  REQUEST : PATCH /applications/APPLICATION-0001/status {"action": "close_decision", "actor": "recruiter"}
+  RESPONSE: 200 {"application_id": "APPLICATION-0001", "previous_status": "pending", "status": "closed", "action": "close_decision", "actor": "recruiter"}
+  REQUEST : GET /applications/APPLICATION-0001/status
+  RESPONSE: 200 {"application_id": "APPLICATION-0001", "status": "closed", "allowed_actions": ["reopen"], "next_states": ["open"], "recruiter_assigned": true}
+
+[T11] Invalid transition: start_review on closed APPLICATION-0004
+  expected: 409 invalid_from_state
+  observed: 409 invalid_from_state
+  result  : PASS
+  REQUEST : PATCH /applications/APPLICATION-0004/status {"action": "start_review", "actor": "recruiter"}
+  RESPONSE: 409 {"error": {"code": "invalid_from_state", "message": "Transition refused: invalid_from_state.", "current_status": "closed", "action": "start_review", "actor": "recruiter"}}
+
+[T12] Permission: viewer tries close_decision on APPLICATION-0002
+  expected: 403 role_not_permitted
+  observed: 403 role_not_permitted
+  result  : PASS
+  REQUEST : PATCH /applications/APPLICATION-0002/status {"action": "close_decision", "actor": "viewer"}
+  RESPONSE: 403 {"error": {"code": "role_not_permitted", "message": "Transition refused: role_not_permitted.", "current_status": "pending", "action": "close_decision", "actor": "viewer"}}
+
+[T13] Wrong party: recruiter acts on APPLICATION-0021 (reviewer_role=viewer)
+  expected: 403 actor_not_assigned
+  observed: 403 actor_not_assigned
+  result  : PASS
+  REQUEST : PATCH /applications/APPLICATION-0021/status {"action": "close_decision", "actor": "recruiter"}
+  RESPONSE: 403 {"error": {"code": "actor_not_assigned", "message": "Transition refused: actor_not_assigned.", "current_status": "pending", "action": "close_decision", "actor": "recruiter"}}
+
+[T14] Duplicate id: POST with existing APPLICATION-0001
+  expected: 409 duplicate_id
+  observed: 409 duplicate_id
+  result  : PASS
+  REQUEST : POST /applications {"application_id": "APPLICATION-0001", "role": "owner", "reviewer_role": "recruiter"}
+  RESPONSE: 409 {"error": {"code": "duplicate_id", "message": "APPLICATION-0001 already exists."}}
+
+[T15] New application sent with status 'closed' (must start open)
+  expected: 422 invalid_initial_status
+  observed: 422 invalid_initial_status
+  result  : PASS
+  REQUEST : POST /applications {"role": "owner", "reviewer_role": "recruiter", "status": "closed"}
+  RESPONSE: 422 {"error": {"code": "invalid_initial_status", "message": "New applications must start as 'open', got 'closed'."}}
+
+[T16] Malformed JSON body on POST /applications
+  expected: 400 invalid_json
+  observed: 400 invalid_json
+  result  : PASS
+  REQUEST : POST /applications {not valid json
+  RESPONSE: 400 {"error": {"code": "invalid_json", "message": "Request body is not valid JSON."}}
+
+[T17] Create then list: new record appears in list and can be fetched
+  expected: 200 count=25; GET new id -> 200
+  observed: 200 count=25; GET new id -> 200
+  result  : PASS
+  REQUEST : POST /applications {"role": "agent", "reviewer_role": "recruiter"}
+  RESPONSE: 201 {"application": {"application_id": "APPLICATION-0025", "role": "agent", "status": "open", "submitted_date": "2026-12-14T16:21:19Z", "reviewer_role": "recruiter", "warnings": []}, "defaults_applied": ["application_id", "status", "submitted_date"]}
+  REQUEST : GET /applications?limit=100
+  RESPONSE: 200 {"count": 25, "limit": 100, "offset": 0, "items": [{"application_id": "APPLICATION-0001", "role": "owner", "status": "pending", "submitted_date": "Submitted Date 1", "reviewer_role": "recruiter", "warnings": ["submitted_date: 'Submitted Date 1' does not match ^[0-9]{4}-[0-9]{2}-[0-9]{2}([T ][0-9:]+Z
+  REQUEST : GET /applications/APPLICATION-0025
+  RESPONSE: 200 {"application_id": "APPLICATION-0025", "role": "agent", "status": "open", "submitted_date": "2026-12-14T16:21:19Z", "reviewer_role": "recruiter", "warnings": []}
+
+[T18] Empty JSON object {}: required fields missing
+  expected: 422 validation_error ['role', 'reviewer_role']
+  observed: 422 validation_error ['role', 'reviewer_role']
+  result  : PASS
+  REQUEST : POST /applications {}
+  RESPONSE: 422 {"error": {"code": "validation_error", "message": "Record failed validation.", "details": ["role: missing or empty", "reviewer_role: missing or empty"]}}
+
+[T19] PATCH status with 'action' missing
+  expected: 400 missing_fields
+  observed: 400 missing_fields
+  result  : PASS
+  REQUEST : PATCH /applications/APPLICATION-0001/status {"actor": "recruiter"}
+  RESPONSE: 400 {"error": {"code": "missing_fields", "message": "Send JSON with text fields: ['action']", "fields": ["action"]}}
+
+[T20] API activity never modifies input/practice-data.csv
+  expected: input_unchanged=True
+  observed: input_unchanged=True
+  result  : PASS
+  REQUEST : POST /applications {"role": "owner", "reviewer_role": "recruiter"}
+  RESPONSE: 201 {"application": {"application_id": "APPLICATION-0025", "role": "owner", "status": "open", "submitted_date": "2026-12-14T16:21:19Z", "reviewer_role": "recruiter", "warnings": []}, "defaults_applied": ["application_id", "status", "submitted_date"]}
+  REQUEST : PATCH /applications/APPLICATION-0001/status {"action": "close_decision", "actor": "recruiter"}
+  RESPONSE: 200 {"application_id": "APPLICATION-0001", "previous_status": "pending", "status": "closed", "action": "close_decision", "actor": "recruiter"}
